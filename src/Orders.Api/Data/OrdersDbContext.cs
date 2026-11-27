@@ -29,6 +29,7 @@ public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options) :
             message.Property(m => m.Type).HasMaxLength(200);
             message.Property(m => m.Payload).HasColumnType("jsonb");
             message.Property(m => m.LastError).HasMaxLength(OutboxMessage.MaxErrorLength);
+            message.Property(m => m.TraceParent).HasMaxLength(55); // 00-<32 hex trace id>-<16 hex span id>-<2 hex flags>
             // The publisher only ever asks for unprocessed rows, oldest first; a partial index keeps that cheap
             // no matter how many processed rows pile up.
             message.HasIndex(m => m.OccurredAt).HasFilter("processed_at IS NULL");

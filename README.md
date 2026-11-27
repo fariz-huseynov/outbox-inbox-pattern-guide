@@ -44,3 +44,4 @@ Every step is one commit and one tag: `git checkout step-01`.
 | 06 | Make the consumer idempotent with an inbox table written in the same transaction as the shipment | [Make the consumer idempotent](docs/guide/06-make-the-consumer-idempotent.md) |
 | 07 | Retry outbox publishes with exponential backoff, dead-letter poison messages with a delivery limit | [Retry and dead-letter](docs/guide/07-retry-and-dead-letter.md) |
 | 08 | Run several API instances that publish safely with PostgreSQL `FOR UPDATE SKIP LOCKED` | [Run several publishers safely](docs/guide/08-run-several-publishers-safely.md) |
+| 09 | Trace one request across the outbox and RabbitMQ with OpenTelemetry and the Aspire dashboard | [Trace across the outbox](docs/guide/09-trace-across-the-outbox.md) |

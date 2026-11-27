@@ -34,6 +34,15 @@ services:
       timeout: 10s
       retries: 10
 
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6.5
+    environment:
+      DASHBOARD__FRONTEND__AUTHMODE: Unsecured # no login token: fine on your own machine, never on a server
+    ports:
+      - "18888:18888" # dashboard UI
+      - "4317:18889"  # OTLP over gRPC, where the apps send traces and logs
+    # The image has no shell or curl, so it cannot run a health check command.
+
 volumes:
   postgres-data:
   rabbitmq-data:

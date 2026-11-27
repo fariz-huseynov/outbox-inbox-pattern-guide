@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Orders.Contracts;
@@ -68,10 +70,18 @@ public sealed class OrderPlacedConsumer(
 
     private async Task HandleAsync(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken ct)
     {
+        // Continue the trace the publisher started; the inbox queries and logs below become part of it.
+        using var activity = InboxTelemetry.Source.StartActivity(
+            $"{delivery.RoutingKey} process", ActivityKind.Consumer, ParentContext(delivery));
+        activity?.SetTag("messaging.system", "rabbitmq");
+        activity?.SetTag("messaging.destination.name", options.Value.Queue);
+        activity?.SetTag("messaging.message.id", delivery.BasicProperties.MessageId);
+
         // Without a message id there is no way to detect duplicates, so such a message is as unusable as bad JSON.
         if (!Guid.TryParse(delivery.BasicProperties.MessageId, out var messageId) || TryDeserialize(delivery.Body) is not { } message)
         {
             // Retrying cannot fix a message we cannot read, so it goes straight to the dead-letter queue.
+            activity?.SetStatus(ActivityStatusCode.Error, "Unreadable message");
             logger.LogWarning("Dead-lettered unreadable message {MessageId}", delivery.BasicProperties.MessageId);
             await channel.BasicRejectAsync(delivery.DeliveryTag, requeue: false, ct);
             return;
@@ -88,6 +98,8 @@ public sealed class OrderPlacedConsumer(
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+
             // Probably temporary (the database is down): put the message back so it is tried again. The queue's
             // delivery limit dead-letters it if the error never goes away. Since RabbitMQ 4.3 only basic.reject counts
             // towards that limit; basic.nack with requeue would loop forever.
@@ -104,6 +116,16 @@ public sealed class OrderPlacedConsumer(
         // Ack only after the transaction committed: if the worker dies before this line, the broker delivers the
         // message again and the inbox recognises it.
         await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, ct);
+    }
+
+    /// <summary>The trace context from the traceparent header, or none if the message has no (valid) header.</summary>
+    private static ActivityContext ParentContext(BasicDeliverEventArgs delivery)
+    {
+        // RabbitMQ.Client delivers string header values as UTF-8 bytes.
+        var traceParent = delivery.BasicProperties.Headers?.TryGetValue("traceparent", out var value) == true && value is byte[] bytes
+            ? Encoding.UTF8.GetString(bytes)
+            : null;
+        return ActivityContext.TryParse(traceParent, traceState: null, out var context) ? context : default;
     }
 
     /// <summary>How many times a quorum queue has delivered this message before (0 on the first delivery).</summary>

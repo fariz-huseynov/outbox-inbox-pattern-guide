@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -77,6 +78,13 @@ public sealed class OutboxPublisher(
 
         foreach (var message in batch)
         {
+            // Continue the trace of the request that wrote the row, even though that request ended long ago.
+            ActivityContext.TryParse(message.TraceParent, traceState: null, out var parent);
+            using var activity = OutboxTelemetry.Source.StartActivity($"{message.Type} publish", ActivityKind.Producer, parent);
+            activity?.SetTag("messaging.system", "rabbitmq");
+            activity?.SetTag("messaging.destination.name", exchange);
+            activity?.SetTag("messaging.message.id", message.Id.ToString());
+
             var properties = new BasicProperties
             {
                 MessageId = message.Id.ToString(),
@@ -84,6 +92,8 @@ public sealed class OutboxPublisher(
                 ContentType = "application/json",
                 DeliveryMode = DeliveryModes.Persistent,
                 Timestamp = new AmqpTimestamp(message.OccurredAt.ToUnixTimeSeconds()),
+                // The consumer reads this header to continue the same trace on its side.
+                Headers = activity?.Id is { } traceParent ? new Dictionary<string, object?> { ["traceparent"] = traceParent } : null,
             };
 
             try
@@ -93,6 +103,8 @@ public sealed class OutboxPublisher(
             }
             catch (PublishException ex)
             {
+                activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+
                 // Back off this message only, so one bad message cannot hold up all the others behind it.
                 message.RecordFailure(ex.Message, clock.GetUtcNow() + RetryDelay(message.Attempts + 1, settings));
                 if (message.Attempts >= settings.MaxAttempts)

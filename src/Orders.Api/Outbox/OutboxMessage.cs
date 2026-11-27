@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace Orders.Api.Outbox;
@@ -16,6 +17,9 @@ public sealed class OutboxMessage
     public DateTimeOffset? NextAttemptAt { get; set; }
     public string? LastError { get; set; }
 
+    /// <summary>The W3C trace context of the request that created the message, so publishing joins the same trace.</summary>
+    public string? TraceParent { get; init; }
+
     public static OutboxMessage Create<T>(string type, T payload, DateTimeOffset occurredAt) => new()
     {
         // The id doubles as the message id consumers use to detect duplicates.
@@ -23,6 +27,7 @@ public sealed class OutboxMessage
         Type = type,
         Payload = JsonSerializer.Serialize(payload, JsonSerializerOptions.Web),
         OccurredAt = occurredAt,
+        TraceParent = Activity.Current?.Id,
     };
 
     public void RecordFailure(string error, DateTimeOffset nextAttemptAt)
