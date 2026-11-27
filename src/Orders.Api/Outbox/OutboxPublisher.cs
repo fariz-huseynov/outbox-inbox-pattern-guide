@@ -44,12 +44,22 @@ public sealed class OutboxPublisher(
 
         var settings = outboxOptions.Value;
         var now = clock.GetUtcNow();
+
+        // The row locks taken below last until this transaction ends, so no other instance can claim the same rows.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // SKIP LOCKED: rows another instance has already claimed are skipped instead of waited for, so several
+        // publishers each take a different batch. FromSql turns the interpolated values into SQL parameters.
         var batch = await db.OutboxMessages
-            .Where(m => m.ProcessedAt == null
-                && m.Attempts < settings.MaxAttempts
-                && (m.NextAttemptAt == null || m.NextAttemptAt <= now))
-            .OrderBy(m => m.OccurredAt)
-            .Take(settings.BatchSize)
+            .FromSql($"""
+                SELECT * FROM outbox_messages
+                WHERE processed_at IS NULL
+                  AND attempts < {settings.MaxAttempts}
+                  AND (next_attempt_at IS NULL OR next_attempt_at <= {now})
+                ORDER BY occurred_at
+                LIMIT {settings.BatchSize}
+                FOR UPDATE SKIP LOCKED
+                """)
             .ToListAsync(ct);
 
         if (batch.Count == 0)
@@ -105,6 +115,7 @@ public sealed class OutboxPublisher(
 
         // Not cancellable: the messages above are already at the broker, so recording that is worth finishing.
         await db.SaveChangesAsync(CancellationToken.None);
+        await transaction.CommitAsync(CancellationToken.None);
     }
 
     /// <summary>Exponential backoff (base, 2x base, 4x base, ...) capped at the maximum, with ±20% jitter.</summary>
