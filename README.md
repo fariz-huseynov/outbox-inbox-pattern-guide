@@ -20,6 +20,7 @@ Prerequisites: .NET 10 SDK, Docker.
 git clone https://github.com/fariz-huseynov/outbox-inbox-pattern-guide.git
 cd outbox-inbox-pattern-guide
 docker compose up -d --wait
+dotnet run --project src/Shipping.Worker   # in a second terminal
 dotnet run --project src/Orders.Api
 curl -X POST localhost:5080/orders -H 'content-type: application/json' \
   -d '{"customerEmail":"alex@contoso.com","items":[{"sku":"BOOK-1","quantity":2}]}'
@@ -39,3 +40,4 @@ Every step is one commit and one tag: `git checkout step-01`.
 | 02 | Save orders with EF Core 10 and PostgreSQL, with migrations and validated endpoints | [Save orders with EF Core](docs/guide/02-save-orders-with-ef-core.md) |
 | 03 | Save an `OrderPlaced` event in an outbox table in the same transaction as the order | [Write events to the outbox](docs/guide/03-write-events-to-the-outbox.md) |
 | 04 | Publish outbox rows to a RabbitMQ topic exchange from a `BackgroundService` with publisher confirms | [Publish the outbox to RabbitMQ](docs/guide/04-publish-the-outbox-to-rabbitmq.md) |
+| 05 | Consume `OrderPlaced` in a .NET worker service with a quorum queue and manual acks | [Consume events in a worker](docs/guide/05-consume-events-in-a-worker.md) |
