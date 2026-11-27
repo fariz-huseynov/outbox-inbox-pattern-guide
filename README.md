@@ -21,8 +21,11 @@ git clone https://github.com/fariz-huseynov/outbox-inbox-pattern-guide.git
 cd outbox-inbox-pattern-guide
 docker compose up -d --wait
 dotnet run --project src/Orders.Api
-curl http://localhost:5080/
+curl -X POST localhost:5080/orders -H 'content-type: application/json' \
+  -d '{"customerEmail":"alex@contoso.com","items":[{"sku":"BOOK-1","quantity":2}]}'
 ```
+
+PostgreSQL is published on host port **5433** (not 5432) so it never clashes with a local install.
 
 RabbitMQ management UI: <http://localhost:15672> (`guest` / `guest`, local only).
 
@@ -33,3 +36,4 @@ Every step is one commit and one tag: `git checkout step-01`.
 | Step | What you do | Guide |
 |---|---|---|
 | 01 | Create the solution, an Orders API and the PostgreSQL + RabbitMQ containers | [Create the project](docs/guide/01-create-project.md) |
+| 02 | Save orders with EF Core 10 and PostgreSQL, with migrations and validated endpoints | [Save orders with EF Core](docs/guide/02-save-orders-with-ef-core.md) |
