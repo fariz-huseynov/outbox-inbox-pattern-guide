@@ -1,0 +1,35 @@
+# Transactional outbox and inbox pattern in .NET 10 with EF Core, PostgreSQL and RabbitMQ
+
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
+[![Guide website](https://img.shields.io/badge/guide-website-0f3b6e)](https://fariz-huseynov.github.io/outbox-inbox-pattern-guide/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+A step-by-step tutorial that builds the **transactional outbox** and **idempotent inbox** patterns
+by hand in **.NET 10**: an ASP.NET Core minimal API saves orders and their events in one
+**EF Core** transaction on **PostgreSQL**, a background service publishes them to **RabbitMQ**,
+and a worker service consumes them exactly once in effect. Everything runs locally with
+**Docker Compose**.
+
+**Read it as a website:** <https://fariz-huseynov.github.io/outbox-inbox-pattern-guide/>
+
+## Quick start
+
+Prerequisites: .NET 10 SDK, Docker.
+
+```bash
+git clone https://github.com/fariz-huseynov/outbox-inbox-pattern-guide.git
+cd outbox-inbox-pattern-guide
+docker compose up -d --wait
+dotnet run --project src/Orders.Api
+curl http://localhost:5080/
+```
+
+RabbitMQ management UI: <http://localhost:15672> (`guest` / `guest`, local only).
+
+## Steps
+
+Every step is one commit and one tag: `git checkout step-01`.
+
+| Step | What you do | Guide |
+|---|---|---|
+| 01 | Create the solution, an Orders API and the PostgreSQL + RabbitMQ containers | [Create the project](docs/guide/01-create-project.md) |

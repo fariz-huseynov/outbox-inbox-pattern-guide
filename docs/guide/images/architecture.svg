@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" width="880" height="400" role="img" aria-labelledby="t d">
+  <title id="t">Architecture of the outbox and inbox guide</title>
+  <desc id="d">A client calls Orders.Api. Orders.Api writes orders and outbox rows to the orders database in one transaction; its OutboxPublisher publishes them to the RabbitMQ orders exchange. The shipping.order-placed queue delivers them to Shipping.Worker, which writes inbox rows and shipments to the shipping database in one transaction. Rejected messages go to a dead-letter queue. Both services send traces and logs to the Aspire dashboard.</desc>
+  <style>
+    .bg { fill: #f7f9fc; }
+    .box { fill: #ffffff; stroke: #0f3b6e; stroke-width: 2; }
+    .db { fill: #eef4fb; stroke: #0f3b6e; stroke-width: 1.5; }
+    .mq { fill: #fff4ec; stroke: #c4561d; stroke-width: 2; }
+    .obs { fill: #f3f0ff; stroke: #5b45d6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .tx { fill: none; stroke: #b7791f; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .h { font: 700 15px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #0b2545; }
+    .t { font: 13px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #24364d; }
+    .s { font: 12px ui-monospace, Menlo, monospace; fill: #3e5670; }
+    .note { font: italic 12px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #b7791f; }
+    .arrow { stroke: #0f3b6e; stroke-width: 2; fill: none; marker-end: url(#a); }
+    .dash { stroke: #5b45d6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 4; marker-end: url(#b); }
+    .ah { fill: #0f3b6e; }
+    .bh { fill: #5b45d6; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1b2e; }
+      .box { fill: #112a47; stroke: #8fc2ff; }
+      .db { fill: #0f2440; stroke: #8fc2ff; }
+      .mq { fill: #2a1a10; stroke: #ff9d6b; }
+      .obs { fill: #1c1840; stroke: #a99bff; }
+      .tx { stroke: #ffc45c; }
+      .h { fill: #eaf2ff; }
+      .t { fill: #cfe0f5; }
+      .s { fill: #a9c6ea; }
+      .note { fill: #ffc45c; }
+      .arrow { stroke: #8fc2ff; }
+      .ah { fill: #8fc2ff; }
+      .dash { stroke: #a99bff; }
+      .bh { fill: #a99bff; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="bh" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="880" height="400" rx="12"/>
+
+  <!-- client -->
+  <rect class="box" x="20" y="60" width="110" height="64" rx="10"/>
+  <text class="h" x="36" y="88">Client</text>
+  <text class="s" x="36" y="108">curl / app</text>
+  <path class="arrow" d="M130 92 L 178 92"/>
+  <text class="s" x="134" y="82">POST</text>
+
+  <!-- Orders.Api -->
+  <rect class="box" x="180" y="30" width="220" height="200" rx="12"/>
+  <text class="h" x="196" y="56">Orders.Api</text>
+  <text class="t" x="196" y="78">minimal API: POST /orders</text>
+  <text class="t" x="252" y="124">saves</text>
+  <text class="t" x="352" y="244">reads</text>
+  <rect class="box" x="196" y="160" width="188" height="54" rx="8"/>
+  <text class="t" x="208" y="182">OutboxPublisher</text>
+  <text class="s" x="208" y="202">polls, publishes, confirms</text>
+
+  <!-- orders db -->
+  <rect class="db" x="180" y="268" width="220" height="104" rx="10"/>
+  <text class="h" x="196" y="292">PostgreSQL: orders</text>
+  <rect class="tx" x="192" y="302" width="196" height="58" rx="6"/>
+  <text class="s" x="204" y="324">orders</text>
+  <text class="s" x="204" y="346">outbox_messages</text>
+  <text class="note" x="282" y="324">one transaction</text>
+  <path class="arrow" d="M240 100 L 240 266"/>
+  <path class="arrow" d="M340 266 L 340 216"/>
+
+  <!-- RabbitMQ -->
+  <rect class="mq" x="440" y="30" width="200" height="200" rx="12"/>
+  <text class="h" x="456" y="56">RabbitMQ</text>
+  <text class="t" x="456" y="84">exchange: orders</text>
+  <text class="s" x="456" y="102">(topic)</text>
+  <text class="t" x="456" y="140">queue:</text>
+  <text class="s" x="456" y="158">shipping.order-placed</text>
+  <text class="t" x="456" y="196">dead-letter queue:</text>
+  <text class="s" x="456" y="214">….order-placed.dlq</text>
+  <path class="arrow" d="M384 187 L 438 120"/>
+
+  <!-- Shipping.Worker -->
+  <rect class="box" x="680" y="30" width="180" height="200" rx="12"/>
+  <text class="h" x="696" y="56">Shipping.Worker</text>
+  <text class="t" x="696" y="80">worker service</text>
+  <text class="t" x="696" y="110">consume, check inbox,</text>
+  <text class="t" x="696" y="128">create shipment, ack</text>
+  <path class="arrow" d="M640 150 L 678 150"/>
+
+  <!-- shipping db -->
+  <rect class="db" x="680" y="268" width="180" height="104" rx="10"/>
+  <text class="h" x="692" y="292">PostgreSQL: shipping</text>
+  <rect class="tx" x="692" y="302" width="156" height="58" rx="6"/>
+  <text class="s" x="704" y="324">inbox_messages</text>
+  <text class="s" x="704" y="346">shipments</text>
+  <path class="arrow" d="M770 230 L 770 266"/>
+
+  <!-- dashboard -->
+  <rect class="obs" x="440" y="268" width="200" height="104" rx="10"/>
+  <text class="h" x="456" y="294">Aspire dashboard</text>
+  <text class="t" x="456" y="316">traces and logs (OTLP)</text>
+  <text class="s" x="456" y="338">localhost:18888</text>
+  <path class="dash" d="M400 230 L 452 266"/>
+  <path class="dash" d="M690 230 L 628 266"/>
+</svg>

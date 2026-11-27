@@ -1,0 +1,146 @@
+{
+  "slug": "outbox-inbox-pattern-guide",
+  "owner": "fariz-huseynov",
+  "shortTitle": "Outbox + Inbox",
+  "siteName": "Outbox and inbox pattern guide",
+  "titleSuffix": "Outbox and inbox pattern guide",
+  "seriesPhrase": "a .NET 10 transactional outbox and idempotent inbox tutorial",
+  "homeTitle": "Transactional outbox and inbox pattern: a step-by-step .NET 10 tutorial",
+  "homeDescription": "Build the transactional outbox and idempotent inbox patterns in .NET 10 with EF Core, PostgreSQL and RabbitMQ in 10 small steps that run locally with Docker.",
+  "h1": "Publish events reliably with the outbox and inbox patterns in .NET 10",
+  "lede": "Ten small steps take you from an empty folder to an orders API and a shipping worker that never lose an event and never process one twice, built by hand with EF Core, PostgreSQL and RabbitMQ. Each step is a git commit you can read, run and compare.",
+  "footer": "A step-by-step guide to the transactional outbox and idempotent inbox patterns.",
+  "description": "Step-by-step tutorial: transactional outbox and idempotent inbox in .NET 10 with EF Core, PostgreSQL and RabbitMQ, running locally with Docker.",
+  "topics": [
+    "outbox-pattern",
+    "transactional-outbox",
+    "inbox-pattern",
+    "idempotency",
+    "rabbitmq",
+    "entity-framework-core",
+    "postgresql",
+    "event-driven-architecture",
+    "microservices",
+    "opentelemetry",
+    "dotnet",
+    "csharp",
+    "tutorial",
+    "step-by-step"
+  ],
+  "parts": [
+    {
+      "n": 1,
+      "name": "Part 1: Build the outbox and inbox",
+      "note": "Save orders and their events in one transaction, publish them to RabbitMQ and consume them exactly once in effect."
+    },
+    {
+      "n": 2,
+      "name": "Part 2: Make it production-ready",
+      "note": "Add retries and dead-lettering, safe concurrent publishers, end-to-end tracing, health checks and cleanup."
+    }
+  ],
+  "steps": [
+    {
+      "n": "01",
+      "slug": "01-create-project",
+      "part": 1,
+      "title": "Create the project",
+      "short": "Template",
+      "summary": "Create the solution and an Orders API, and start PostgreSQL and RabbitMQ with Docker Compose.",
+      "seoTitle": "Set up a .NET 10 minimal API with PostgreSQL and RabbitMQ in Docker Compose"
+    },
+    {
+      "n": "02",
+      "slug": "02-save-orders-with-ef-core",
+      "part": 1,
+      "title": "Save orders with EF Core",
+      "short": "EF Core",
+      "summary": "Add EF Core with Npgsql, create the orders table with a migration and expose endpoints to place and read orders.",
+      "seoTitle": "EF Core 10 with PostgreSQL in a .NET minimal API: migrations and endpoints"
+    },
+    {
+      "n": "03",
+      "slug": "03-write-events-to-the-outbox",
+      "part": 1,
+      "title": "Write events to the outbox",
+      "short": "Outbox",
+      "summary": "Save an OrderPlaced outbox message in the same transaction as the order to solve the dual-write problem.",
+      "seoTitle": "Transactional outbox pattern in .NET with EF Core: fix the dual-write problem"
+    },
+    {
+      "n": "04",
+      "slug": "04-publish-the-outbox-to-rabbitmq",
+      "part": 1,
+      "title": "Publish the outbox to RabbitMQ",
+      "short": "Publisher",
+      "summary": "Write a background service that reads pending outbox rows and publishes them to RabbitMQ with publisher confirms.",
+      "seoTitle": "Publish outbox messages to RabbitMQ from a .NET BackgroundService"
+    },
+    {
+      "n": "05",
+      "slug": "05-consume-events-in-a-worker",
+      "part": 1,
+      "title": "Consume events in a worker",
+      "short": "Consumer",
+      "summary": "Create a shipping worker service that consumes OrderPlaced messages with manual acknowledgements.",
+      "seoTitle": "Consume RabbitMQ messages in a .NET 10 worker service with RabbitMQ.Client 7"
+    },
+    {
+      "n": "06",
+      "slug": "06-make-the-consumer-idempotent",
+      "part": 1,
+      "title": "Make the consumer idempotent with an inbox",
+      "short": "Inbox",
+      "summary": "Record each message id in an inbox table in the same transaction as the shipment so duplicates are skipped.",
+      "seoTitle": "Inbox pattern in .NET: idempotent message consumers with EF Core"
+    },
+    {
+      "n": "07",
+      "slug": "07-retry-and-dead-letter",
+      "part": 2,
+      "title": "Retry failures and dead-letter poison messages",
+      "short": "Retries",
+      "summary": "Retry failed publishes with exponential backoff and send messages the worker cannot process to a dead-letter queue.",
+      "seoTitle": "Retry with exponential backoff and RabbitMQ dead-letter queues in .NET"
+    },
+    {
+      "n": "08",
+      "slug": "08-run-several-publishers-safely",
+      "part": 2,
+      "title": "Run several publishers safely",
+      "short": "Concurrency",
+      "summary": "Claim outbox batches with FOR UPDATE SKIP LOCKED so several API instances publish without duplicates.",
+      "seoTitle": "Scale out an outbox publisher with PostgreSQL FOR UPDATE SKIP LOCKED in EF Core"
+    },
+    {
+      "n": "09",
+      "slug": "09-trace-across-the-outbox",
+      "part": 2,
+      "title": "Trace a request across the outbox",
+      "short": "Tracing",
+      "summary": "Store the trace context in the outbox, send it as a message header and view one trace from API to worker in the Aspire dashboard.",
+      "seoTitle": "OpenTelemetry tracing through an outbox and RabbitMQ in .NET 10"
+    },
+    {
+      "n": "10",
+      "slug": "10-health-checks-and-cleanup",
+      "part": 2,
+      "title": "Add health checks and outbox cleanup",
+      "short": "Health",
+      "summary": "Add liveness and readiness checks, report outbox lag and delete processed outbox rows after a retention period.",
+      "seoTitle": "ASP.NET Core health checks for PostgreSQL, RabbitMQ and outbox lag"
+    }
+  ],
+  "extraPages": [
+    {
+      "path": "guide/testing-locally.md",
+      "title": "Testing locally",
+      "description": "A checklist to test the outbox, inbox, retries, dead-lettering and tracing locally with Docker."
+    },
+    {
+      "path": "guide/troubleshooting.md",
+      "title": "Troubleshooting",
+      "description": "Common EF Core, PostgreSQL and RabbitMQ errors in the outbox and inbox guide, what they mean and how to fix them."
+    }
+  ]
+}
