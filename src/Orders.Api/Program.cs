@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Orders.Api.Data;
+using Orders.Api.Messaging;
 using Orders.Api.Orders;
+using Orders.Api.Outbox;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,18 @@ builder.Services.AddDbContext<OrdersDbContext>(options => options
     .UseNpgsql(builder.Configuration.GetConnectionString("Orders")
         ?? throw new InvalidOperationException("Connection string 'Orders' is missing."))
     .UseSnakeCaseNamingConvention());
+
+builder.Services.AddOptions<RabbitMqOptions>()
+    .BindConfiguration(RabbitMqOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddOptions<OutboxOptions>()
+    .BindConfiguration(OutboxOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<RabbitMqConnection>();
+builder.Services.AddHostedService<OutboxPublisher>();
 
 var app = builder.Build();
 
