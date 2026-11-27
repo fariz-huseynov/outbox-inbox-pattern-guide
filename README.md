@@ -6,11 +6,15 @@
 
 A step-by-step tutorial that builds the **transactional outbox** and **idempotent inbox** patterns
 by hand in **.NET 10**: an ASP.NET Core minimal API saves orders and their events in one
-**EF Core** transaction on **PostgreSQL**, a background service publishes them to **RabbitMQ**,
-and a worker service consumes them exactly once in effect. Everything runs locally with
-**Docker Compose**.
+**EF Core** transaction on **PostgreSQL**, a background service publishes them to **RabbitMQ**
+with publisher confirms, and a worker service consumes them exactly once in effect. Part 2 adds
+retries with backoff, dead-letter queues, `FOR UPDATE SKIP LOCKED` for several publishers,
+**OpenTelemetry** tracing in the **Aspire dashboard**, and health checks. Everything runs locally
+with **Docker Compose**; no messaging framework, so every moving part is visible.
 
 **Read it as a website:** <https://fariz-huseynov.github.io/outbox-inbox-pattern-guide/>
+
+![Architecture: Orders.Api saves orders and outbox rows in one transaction and publishes them to RabbitMQ; Shipping.Worker consumes them and saves inbox rows and shipments in one transaction; both send telemetry to the Aspire dashboard](docs/guide/images/architecture.svg)
 
 ## Quick start
 
@@ -26,9 +30,13 @@ curl -X POST localhost:5080/orders -H 'content-type: application/json' \
   -d '{"customerEmail":"alex@contoso.com","items":[{"sku":"BOOK-1","quantity":2}]}'
 ```
 
-PostgreSQL is published on host port **5433** (not 5432) so it never clashes with a local install.
+| Address | What |
+|---|---|
+| <http://localhost:5080> | Orders.Api (`/orders`, `/health/live`, `/health/ready`) |
+| <http://localhost:15672> | RabbitMQ management UI (`guest` / `guest`, local only) |
+| <http://localhost:18888> | Aspire dashboard (traces and logs) |
 
-RabbitMQ management UI: <http://localhost:15672> (`guest` / `guest`, local only).
+PostgreSQL is published on host port **5433** (not 5432) so it never clashes with a local install.
 
 ## Steps
 
@@ -46,3 +54,12 @@ Every step is one commit and one tag: `git checkout step-01`.
 | 08 | Run several API instances that publish safely with PostgreSQL `FOR UPDATE SKIP LOCKED` | [Run several publishers safely](docs/guide/08-run-several-publishers-safely.md) |
 | 09 | Trace one request across the outbox and RabbitMQ with OpenTelemetry and the Aspire dashboard | [Trace across the outbox](docs/guide/09-trace-across-the-outbox.md) |
 | 10 | Add liveness/readiness health checks, report outbox lag and clean up published rows | [Health checks and cleanup](docs/guide/10-health-checks-and-cleanup.md) |
+
+## More
+
+- [Testing locally](docs/guide/testing-locally.md): a checklist to exercise every feature.
+- [Troubleshooting](docs/guide/troubleshooting.md): errors you may meet and how to fix them.
+
+## License
+
+[MIT](LICENSE) © fariz-huseynov
