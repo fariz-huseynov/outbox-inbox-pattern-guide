@@ -42,10 +42,14 @@ public sealed class OutboxPublisher(
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OrdersDbContext>();
 
+        var settings = outboxOptions.Value;
+        var now = clock.GetUtcNow();
         var batch = await db.OutboxMessages
-            .Where(m => m.ProcessedAt == null)
+            .Where(m => m.ProcessedAt == null
+                && m.Attempts < settings.MaxAttempts
+                && (m.NextAttemptAt == null || m.NextAttemptAt <= now))
             .OrderBy(m => m.OccurredAt)
-            .Take(outboxOptions.Value.BatchSize)
+            .Take(settings.BatchSize)
             .ToListAsync(ct);
 
         if (batch.Count == 0)
@@ -79,9 +83,20 @@ public sealed class OutboxPublisher(
             }
             catch (PublishException ex)
             {
-                // Stop here so later messages are not sent ahead of this one; it is retried on the next tick.
-                logger.LogWarning(ex, "Broker did not accept outbox message {MessageId} ({MessageType})", message.Id, message.Type);
-                break;
+                // Back off this message only, so one bad message cannot hold up all the others behind it.
+                message.RecordFailure(ex.Message, clock.GetUtcNow() + RetryDelay(message.Attempts + 1, settings));
+                if (message.Attempts >= settings.MaxAttempts)
+                {
+                    logger.LogError(ex, "Gave up on outbox message {MessageId} ({MessageType}) after {Attempts} attempts",
+                        message.Id, message.Type, message.Attempts);
+                }
+                else
+                {
+                    logger.LogWarning(ex, "Broker did not accept outbox message {MessageId} ({MessageType}), attempt {Attempts}, next try at {NextAttemptAt}",
+                        message.Id, message.Type, message.Attempts, message.NextAttemptAt);
+                }
+
+                continue;
             }
 
             message.ProcessedAt = clock.GetUtcNow();
@@ -90,5 +105,14 @@ public sealed class OutboxPublisher(
 
         // Not cancellable: the messages above are already at the broker, so recording that is worth finishing.
         await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>Exponential backoff (base, 2x base, 4x base, ...) capped at the maximum, with ±20% jitter.</summary>
+    private static TimeSpan RetryDelay(int attempt, OutboxOptions settings)
+    {
+        var exponential = settings.RetryBaseDelay * Math.Pow(2, attempt - 1);
+        var capped = exponential < settings.RetryMaxDelay ? exponential : settings.RetryMaxDelay;
+        // Jitter spreads retries out, so many messages that failed together do not all retry in the same second.
+        return capped * (0.8 + Random.Shared.NextDouble() * 0.4);
     }
 }

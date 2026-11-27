@@ -29,6 +29,22 @@ public sealed class RabbitMqOptions
     [Required]
     public string Queue { get; init; } = "";
 
+    /// <summary>Where the broker sends messages this service rejects or gives up on.</summary>
+    [Required]
+    public string DeadLetterExchange { get; init; } = "";
+
+    /// <summary>Holds dead-lettered messages until a person inspects them.</summary>
+    [Required]
+    public string DeadLetterQueue { get; init; } = "";
+
+    /// <summary>How many times a requeued message is delivered before the broker dead-letters it.</summary>
+    [Range(1, 100)]
+    public int DeliveryLimit { get; init; } = 5;
+
+    /// <summary>How long to wait before handing a failed message back to the queue.</summary>
+    [Range(typeof(TimeSpan), "00:00:00", "00:01:00")]
+    public TimeSpan RequeueDelay { get; init; } = TimeSpan.FromSeconds(1);
+
     /// <summary>How many unacknowledged messages the broker may push to this consumer at once.</summary>
     [Range(1, 1000)]
     public ushort PrefetchCount { get; init; } = 10;
