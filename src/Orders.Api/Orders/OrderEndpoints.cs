@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Orders.Api.Data;
+using Orders.Api.Outbox;
+using Orders.Contracts;
 
 namespace Orders.Api.Orders;
 
@@ -26,7 +28,16 @@ public static class OrderEndpoints
             Lines = [.. request.Items.Select(i => new OrderLine { Sku = i.Sku, Quantity = i.Quantity })],
         };
 
+        var orderPlaced = new OrderPlaced(
+            order.Id,
+            order.CustomerEmail,
+            order.PlacedAt,
+            [.. order.Lines.Select(l => new OrderPlacedLine(l.Sku, l.Quantity))]);
+
         db.Orders.Add(order);
+        db.OutboxMessages.Add(OutboxMessage.Create(OrderPlaced.MessageType, orderPlaced, order.PlacedAt));
+
+        // One SaveChangesAsync is one database transaction: the order and its event are saved together or not at all.
         await db.SaveChangesAsync(ct);
 
         logger.LogInformation("Placed order {OrderId} with {LineCount} lines", order.Id, order.Lines.Count);

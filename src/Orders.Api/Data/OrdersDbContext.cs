@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Orders.Api.Orders;
+using Orders.Api.Outbox;
 
 namespace Orders.Api.Data;
 
 public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options) : DbContext(options)
 {
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,6 +21,16 @@ public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options) :
                 line.ToTable("order_lines");
                 line.Property(l => l.Sku).HasMaxLength(32);
             });
+        });
+
+        modelBuilder.Entity<OutboxMessage>(message =>
+        {
+            message.HasKey(m => m.Id);
+            message.Property(m => m.Type).HasMaxLength(200);
+            message.Property(m => m.Payload).HasColumnType("jsonb");
+            // The publisher only ever asks for unprocessed rows, oldest first; a partial index keeps that cheap
+            // no matter how many processed rows pile up.
+            message.HasIndex(m => m.OccurredAt).HasFilter("processed_at IS NULL");
         });
     }
 }

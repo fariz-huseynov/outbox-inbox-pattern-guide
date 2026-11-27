@@ -37,3 +37,4 @@ Every step is one commit and one tag: `git checkout step-01`.
 |---|---|---|
 | 01 | Create the solution, an Orders API and the PostgreSQL + RabbitMQ containers | [Create the project](docs/guide/01-create-project.md) |
 | 02 | Save orders with EF Core 10 and PostgreSQL, with migrations and validated endpoints | [Save orders with EF Core](docs/guide/02-save-orders-with-ef-core.md) |
+| 03 | Save an `OrderPlaced` event in an outbox table in the same transaction as the order | [Write events to the outbox](docs/guide/03-write-events-to-the-outbox.md) |
