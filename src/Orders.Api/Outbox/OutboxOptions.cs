@@ -23,4 +23,19 @@ public sealed class OutboxOptions
 
     [Range(typeof(TimeSpan), "00:00:01", "1.00:00:00")]
     public TimeSpan RetryMaxDelay { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>The outbox health check reports Degraded once the oldest pending message is older than this.</summary>
+    [Range(typeof(TimeSpan), "00:00:01", "1.00:00:00")]
+    public TimeSpan LagDegradedThreshold { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The outbox health check reports its failure status once the oldest pending message is older than this.</summary>
+    [Range(typeof(TimeSpan), "00:00:01", "1.00:00:00")]
+    public TimeSpan LagUnhealthyThreshold { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>How long published rows are kept before the cleanup job deletes them.</summary>
+    [Range(typeof(TimeSpan), "00:00:01", "365.00:00:00")]
+    public TimeSpan Retention { get; init; } = TimeSpan.FromDays(7);
+
+    [Range(typeof(TimeSpan), "00:00:01", "1.00:00:00")]
+    public TimeSpan CleanupInterval { get; init; } = TimeSpan.FromHours(1);
 }

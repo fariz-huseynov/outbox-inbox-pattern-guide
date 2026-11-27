@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" width="880" height="330" role="img" aria-labelledby="t d">
+  <title id="t">How one order event travels through the outbox and the inbox</title>
+  <desc id="d">Four numbered stages. 1: the API saves the order and the outbox row in one transaction and returns 201. 2: the publisher reads pending rows, publishes each one and marks it processed after the broker confirms. 3: RabbitMQ routes the message to the shipping queue. 4: the worker checks the inbox; a new id creates the inbox row and the shipment in one transaction and then acks; a known id is skipped and acked.</desc>
+  <style>
+    .bg { fill: #f7f9fc; }
+    .card { fill: #ffffff; stroke: #0f3b6e; stroke-width: 2; }
+    .num { fill: #0f3b6e; }
+    .numt { font: 700 14px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #ffffff; }
+    .h { font: 700 14px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #0b2545; }
+    .t { font: 12.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #24364d; }
+    .ok { font: 600 12px ui-monospace, Menlo, monospace; fill: #18875a; }
+    .warn { font: 600 12px ui-monospace, Menlo, monospace; fill: #b7791f; }
+    .arrow { stroke: #0f3b6e; stroke-width: 2; fill: none; marker-end: url(#a); }
+    .ah { fill: #0f3b6e; }
+    .foot { font: italic 12.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #3e5670; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1b2e; }
+      .card { fill: #112a47; stroke: #8fc2ff; }
+      .num { fill: #8fc2ff; }
+      .numt { fill: #08203f; }
+      .h { fill: #eaf2ff; }
+      .t { fill: #cfe0f5; }
+      .ok { fill: #5fe0a0; }
+      .warn { fill: #ffc45c; }
+      .arrow { stroke: #8fc2ff; }
+      .ah { fill: #8fc2ff; }
+      .foot { fill: #a9c6ea; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="880" height="330" rx="12"/>
+
+  <rect class="card" x="20" y="24" width="190" height="236" rx="10"/>
+  <circle class="num" cx="44" cy="50" r="13"/><text class="numt" x="39.5" y="55">1</text>
+  <text class="h" x="64" y="55">POST /orders</text>
+  <text class="t" x="34" y="88">BEGIN</text>
+  <text class="t" x="34" y="108">  INSERT order</text>
+  <text class="t" x="34" y="128">  INSERT outbox row</text>
+  <text class="t" x="34" y="148">COMMIT (one transaction)</text>
+  <text class="ok" x="34" y="182">201 Created</text>
+  <text class="t" x="34" y="214">Broker down? Still 201.</text>
+  <text class="t" x="34" y="234">The row waits.</text>
+
+  <path class="arrow" d="M212 142 L 234 142"/>
+
+  <rect class="card" x="236" y="24" width="190" height="236" rx="10"/>
+  <circle class="num" cx="260" cy="50" r="13"/><text class="numt" x="255.5" y="55">2</text>
+  <text class="h" x="280" y="55">OutboxPublisher</text>
+  <text class="t" x="250" y="88">every second:</text>
+  <text class="t" x="250" y="108">read pending rows</text>
+  <text class="t" x="250" y="128">(FOR UPDATE SKIP LOCKED)</text>
+  <text class="t" x="250" y="148">publish, wait for confirm</text>
+  <text class="ok" x="250" y="182">processed_at = now</text>
+  <text class="t" x="250" y="214">Failure: retry later</text>
+  <text class="t" x="250" y="234">with backoff.</text>
+
+  <path class="arrow" d="M428 142 L 450 142"/>
+
+  <rect class="card" x="452" y="24" width="190" height="236" rx="10"/>
+  <circle class="num" cx="476" cy="50" r="13"/><text class="numt" x="471.5" y="55">3</text>
+  <text class="h" x="496" y="55">RabbitMQ</text>
+  <text class="t" x="466" y="88">exchange "orders"</text>
+  <text class="t" x="466" y="108">routes by routing key to</text>
+  <text class="t" x="466" y="128">shipping.order-placed</text>
+  <text class="t" x="466" y="148">(quorum queue)</text>
+  <text class="t" x="466" y="214">Rejected or over the limit:</text>
+  <text class="t" x="466" y="234">dead-letter queue.</text>
+
+  <path class="arrow" d="M644 142 L 666 142"/>
+
+  <rect class="card" x="668" y="24" width="192" height="236" rx="10"/>
+  <circle class="num" cx="692" cy="50" r="13"/><text class="numt" x="687.5" y="55">4</text>
+  <text class="h" x="712" y="55">Shipping.Worker</text>
+  <text class="t" x="682" y="88">message id in inbox?</text>
+  <text class="t" x="682" y="114">no:</text>
+  <text class="t" x="700" y="134">INSERT inbox row</text>
+  <text class="t" x="700" y="154">INSERT shipment</text>
+  <text class="ok" x="700" y="174">COMMIT, then ack</text>
+  <text class="t" x="682" y="204">yes:</text>
+  <text class="warn" x="700" y="224">skip, then ack</text>
+
+  <text class="foot" x="20" y="296">Delivery is at least once (the publisher and the broker may send a message twice).</text>
+  <text class="foot" x="20" y="316">The inbox makes the effect happen once.</text>
+</svg>

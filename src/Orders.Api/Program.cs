@@ -1,11 +1,14 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Orders.Api.Data;
+using Orders.Api.Health;
 using Orders.Api.Messaging;
 using Orders.Api.Orders;
 using Orders.Api.Outbox;
@@ -51,6 +54,14 @@ builder.Services.AddOptions<OutboxOptions>()
 
 builder.Services.AddSingleton<RabbitMqConnection>();
 builder.Services.AddHostedService<OutboxPublisher>();
+builder.Services.AddHostedService<OutboxCleanup>();
+
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<OrdersDbContext>("postgresql", tags: ["ready"])
+    .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: ["ready"])
+    // Never worse than Degraded (which still answers 200): a lagging outbox is a problem for every instance alike,
+    // and taking all of them out of the load balancer would stop orders too.
+    .AddCheck<OutboxLagHealthCheck>("outbox", failureStatus: HealthStatus.Degraded, tags: ["ready"]);
 
 var app = builder.Build();
 
@@ -70,6 +81,14 @@ else
 }
 
 app.MapGet("/", () => TypedResults.Ok(new { service = "Orders.Api" }));
+
+// Liveness runs no checks: it only proves the process answers. A restart would not fix a database outage.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = HealthResponseWriter.WriteAsync,
+});
 app.MapOrderEndpoints();
 
 app.Run();

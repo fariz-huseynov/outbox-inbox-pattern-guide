@@ -45,3 +45,4 @@ Every step is one commit and one tag: `git checkout step-01`.
 | 07 | Retry outbox publishes with exponential backoff, dead-letter poison messages with a delivery limit | [Retry and dead-letter](docs/guide/07-retry-and-dead-letter.md) |
 | 08 | Run several API instances that publish safely with PostgreSQL `FOR UPDATE SKIP LOCKED` | [Run several publishers safely](docs/guide/08-run-several-publishers-safely.md) |
 | 09 | Trace one request across the outbox and RabbitMQ with OpenTelemetry and the Aspire dashboard | [Trace across the outbox](docs/guide/09-trace-across-the-outbox.md) |
+| 10 | Add liveness/readiness health checks, report outbox lag and clean up published rows | [Health checks and cleanup](docs/guide/10-health-checks-and-cleanup.md) |
