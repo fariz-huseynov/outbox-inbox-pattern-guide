@@ -4,10 +4,14 @@ using Orders.Contracts;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using Shipping.Worker.Messaging;
+using Shipping.Worker.Shipments;
 
 namespace Shipping.Worker;
 
-public sealed class OrderPlacedConsumer(IOptions<RabbitMqOptions> options, ILogger<OrderPlacedConsumer> logger) : BackgroundService
+public sealed class OrderPlacedConsumer(
+    IServiceScopeFactory scopeFactory,
+    IOptions<RabbitMqOptions> options,
+    ILogger<OrderPlacedConsumer> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -47,8 +51,8 @@ public sealed class OrderPlacedConsumer(IOptions<RabbitMqOptions> options, ILogg
 
     private async Task HandleAsync(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken ct)
     {
-        var message = TryDeserialize(delivery.Body);
-        if (message is null)
+        // Without a message id there is no way to detect duplicates, so such a message is as unusable as bad JSON.
+        if (!Guid.TryParse(delivery.BasicProperties.MessageId, out var messageId) || TryDeserialize(delivery.Body) is not { } message)
         {
             // Retrying cannot fix a message we cannot read, so it must not go back to the queue.
             logger.LogWarning("Rejected unreadable message {MessageId}", delivery.BasicProperties.MessageId);
@@ -57,10 +61,24 @@ public sealed class OrderPlacedConsumer(IOptions<RabbitMqOptions> options, ILogg
         }
 
         logger.LogInformation(
-            "Received order {OrderId} (message {MessageId}, redelivered: {Redelivered}) with {LineCount} lines",
-            message.OrderId, delivery.BasicProperties.MessageId, delivery.Redelivered, message.Lines.Count);
+            "Received order {OrderId} (message {MessageId}, redelivered: {Redelivered})",
+            message.OrderId, messageId, delivery.Redelivered);
 
-        // Ack only after the work is done: if the worker dies before this line, the broker delivers the message again.
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<OrderPlacedHandler>().HandleAsync(messageId, message, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // Probably temporary (the database is down): put the message back so it is tried again.
+            logger.LogError(ex, "Failed to handle message {MessageId}, requeueing it", messageId);
+            await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: true, ct);
+            return;
+        }
+
+        // Ack only after the transaction committed: if the worker dies before this line, the broker delivers the
+        // message again and the inbox recognises it.
         await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, ct);
     }
 

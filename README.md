@@ -41,3 +41,4 @@ Every step is one commit and one tag: `git checkout step-01`.
 | 03 | Save an `OrderPlaced` event in an outbox table in the same transaction as the order | [Write events to the outbox](docs/guide/03-write-events-to-the-outbox.md) |
 | 04 | Publish outbox rows to a RabbitMQ topic exchange from a `BackgroundService` with publisher confirms | [Publish the outbox to RabbitMQ](docs/guide/04-publish-the-outbox-to-rabbitmq.md) |
 | 05 | Consume `OrderPlaced` in a .NET worker service with a quorum queue and manual acks | [Consume events in a worker](docs/guide/05-consume-events-in-a-worker.md) |
+| 06 | Make the consumer idempotent with an inbox table written in the same transaction as the shipment | [Make the consumer idempotent](docs/guide/06-make-the-consumer-idempotent.md) |
